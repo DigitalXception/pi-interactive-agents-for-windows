@@ -1,0 +1,21 @@
+# NOTICE
+
+This product includes software originally derived from the pi extension
+`pi-interactive-subagents`:
+
+    https://github.com/Danu28/pi-interactive-subagents
+
+    Copyright (c) 2026 HazAT
+    Authored by Amos Blomqvist and Danu28
+    Licensed under the MIT License (see LICENSE)
+
+This project (`pi-interactive-agents-for-windows`) is developed independently
+and is not affiliated with, endorsed by, or sponsored by the upstream authors.
+It is not a GitHub fork of the upstream repository and does not track upstream
+releases as a fork does.
+
+Modifications, Windows-specific surface support, steering fixes, the searchable
+model picker, and all subsequent changes:
+
+    Copyright (c) 2026 DigitalXception
+    Licensed under the MIT License (see LICENSE)

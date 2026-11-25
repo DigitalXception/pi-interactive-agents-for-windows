@@ -1,0 +1,58 @@
+{
+  "name": "pi-interactive-agents-for-windows",
+  "version": "0.1.0",
+  "description": "Interactive subagents for pi on Windows - spawn, orchestrate, and steer background agent sessions in Windows Terminal panes or detached processes",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "subagents",
+    "windows",
+    "windows-terminal",
+    "orchestration"
+  ],
+  "license": "MIT",
+  "author": "DigitalXception",
+  "contributors": [
+    "Amos Blomqvist",
+    "Danu28",
+    "HazAT"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DigitalXception/pi-interactive-agents-for-windows.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DigitalXception/pi-interactive-agents-for-windows/issues"
+  },
+  "homepage": "https://github.com/DigitalXception/pi-interactive-agents-for-windows#readme",
+  "type": "module",
+  "files": [
+    "pi-extension/",
+    "agents/",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md",
+    "config.json.example"
+  ],
+  "scripts": {
+    "test": "node --test test/test.ts test/windows-backend.test.ts test/system-prompt-mode.test.ts test/retry-lifecycle.test.ts",
+    "test:integration": "node --test --test-concurrency=1 test/integration/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./pi-extension/subagents/index.ts"
+    ],
+    "changelogPath": "CHANGELOG.md"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.1.0",
+    "@earendil-works/pi-tui": "^1.1.0",
+    "typebox": "^1.3.27"
+  }
+}
