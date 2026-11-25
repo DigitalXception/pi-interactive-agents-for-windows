@@ -10,6 +10,8 @@ pi surfaces an "Extension Updates" notice after `pi update --extensions` when th
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-24
+
 ### Changed
 
 - `/subagent-models` picker now mirrors the built-in `/models` selector: `→`

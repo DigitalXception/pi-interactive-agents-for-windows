@@ -1,6 +1,6 @@
 {
   "name": "pi-interactive-agents-for-windows",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Interactive subagents for pi on Windows - spawn, orchestrate, and steer background agent sessions in Windows Terminal panes or detached processes",
   "keywords": [
     "pi-package",
