@@ -10,6 +10,17 @@ pi surfaces an "Extension Updates" notice after `pi update --extensions` when th
 
 ## [Unreleased]
 
+### Changed
+
+- `/subagent-models` picker now mirrors the built-in `/models` selector: `→`
+  highlight, `✓` marker on the currently active model, `id (Name)` rows,
+  top/bottom borders, fuzzy filter, arrow wrap-around, PageUp/PageDown paging,
+  `(n/total)` scroll indicator, and working Escape via `KeybindingsManager`.
+- The picker opens pre-selected on the model currently in effect for that agent.
+- Cancelling the model picker with Escape now returns to the agent list instead
+  of exiting the command (outer Escape still exits; an explicit
+  `/subagent-models <agent>` argument still exits on Escape).
+
 ## [0.1.0] - 2026-11-24
 
 Initial independent release, derived from `pi-interactive-subagents` 3.7.2.

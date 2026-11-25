@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { keyHint } from "@earendil-works/pi-coding-agent";
+import { DynamicBorder, keyHint } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
-import { Box, Container, Input, Text, truncateToWidth, visibleWidth, fuzzyFilter, getKeybindings, type SelectItem } from "@earendil-works/pi-tui";
+import { Box, Container, Input, Spacer, Text, truncateToWidth, visibleWidth, fuzzyFilter, getKeybindings, type SelectItem } from "@earendil-works/pi-tui";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -1309,25 +1309,30 @@ function stopAllSubagents(reason = "stopped by user"): string[] {
 /**
  * Searchable model picker for the `/subagent-models` command.
  *
- * Mirrors the built-in `/models` selector (`ModelSelectorComponent`) rather than
- * `ctx.ui.select()` or pi-tui's `SelectList`:
- * - the list is rendered manually into a `Container` that is cleared and
- *   rebuilt on every keystroke, so non-matching rows disappear exactly like
- *   /models;
- * - keys are dispatched through `KeybindingsManager.matches()`, which is why
- *   Escape (and the configured cancel key) now actually closes the picker —
- *   matching raw escape bytes missed the alt/escape sequences the TUI sends;
- * - arrow keys wrap around the list and PageUp/PageDown jump by a page.
+ * Deliberately mirrors pi's built-in `/models` selector (`ModelSelectorComponent`)
+ * rather than approximating it:
+ * - `DynamicBorder` top and bottom, `Spacer` separation;
+ * - row format `${cursor}${checkmark}${id} (${name}) [${provider}]${default}` with
+ *   `→ ` for the highlighted row and `✓ ` for the currently active model;
+ * - the active model is marked and pre-selected, so opening the picker shows
+ *   what is in effect now instead of starting at the top of the list;
+ * - manual render into a cleared list container, arrow wrap-around,
+ *   PageUp/PageDown paging, and `(n/total)` scroll indicator;
+ * - keys dispatched through `KeybindingsManager.match()`, so Escape and the
+ *   configured cancel key actually close the picker;
+ * - fuzzy matching over `provider/id name`, as /models does.
  *
- * Matching is fuzzy across `provider/id name`, so `opus` finds
- * `asai/asai/claude-opus-5`. Returns the selected item's `value`, or
- * `undefined` when cancelled.
+ * Returns the selected model id, `PROFILE_DEFAULT` for the profile-default entry,
+ * or `undefined` when cancelled.
  */
+const PROFILE_DEFAULT = "__profile_default__";
+
 async function pickModel(
   ctx: ExtensionContext,
   agentName: string,
   profileModel: string | undefined,
   items: SelectItem[],
+  activeModelId: string | undefined,
 ): Promise<string | undefined> {
   return ctx.ui.custom<string | undefined>((tui, theme, keybindings, done) => {
     const container = new Container();
@@ -1339,10 +1344,17 @@ async function pickModel(
     let selectedIndex = 0;
     let closed = false;
 
+    // Open on the model that is actually in effect, like /models does.
+    if (activeModelId) {
+      const idx = items.findIndex((item) => item.value === activeModelId);
+      if (idx >= 0) selectedIndex = idx;
+    }
+
     const searchInput = new Input({ placeholder: "filter models…" });
     const listContainer = new Container();
 
-    /** Apply the current filter, then repaint the list from the filtered set. */
+    const isActive = (value: string): boolean => value === activeModelId;
+
     const repaint = (): void => {
       filtered = filter ? fuzzyFilter(items, filter, (item) => `${item.value} ${item.label}`) : items;
       selectedIndex = Math.min(selectedIndex, Math.max(0, filtered.length - 1));
@@ -1363,23 +1375,24 @@ async function pickModel(
       for (let i = startIndex; i < endIndex; i++) {
         const item = filtered[i];
         if (!item) continue;
-        const isSelected = i === selectedIndex;
-        const cursor = isSelected ? theme.fg("accent", "→ ") : "  ";
-        const label = isSelected ? theme.fg("accent", item.label) : item.label;
-        listContainer.addChild(new Text(`${cursor}${label}`, 0, 0));
+        const isSel = i === selectedIndex;
+        const cursor = isSel ? theme.fg("accent", "→ ") : "  ";
+        const currentMarker = isActive(item.value) ? theme.fg("accent", "✓ ") : "  ";
+        const idText = isSel ? theme.fg("accent", item.value) : item.value;
+        const descText = item.description ? theme.fg("muted", ` (${item.description})`) : "";
+        listContainer.addChild(new Text(`${cursor}${currentMarker}${idText}${descText}`, 0, 0));
       }
 
       if (startIndex > 0 || endIndex < filtered.length) {
         listContainer.addChild(
-          new Text(theme.fg("dim", `  (${selectedIndex + 1}/${filtered.length})`), 0, 0),
+          new Text(theme.fg("muted", `  (${selectedIndex + 1}/${filtered.length})`), 0, 0),
         );
       }
     };
 
     const selectCurrent = (): void => {
       const item = filtered[selectedIndex];
-      if (!item) return;
-      if (closed) return;
+      if (!item || closed) return;
       closed = true;
       done(item.value);
     };
@@ -1390,17 +1403,26 @@ async function pickModel(
       done(undefined);
     };
 
+    container.addChild(new DynamicBorder((s: string) => theme.fg("accent", s)));
+    container.addChild(new Spacer(1));
     container.addChild(
       new Text(
-        theme.fg("accent", theme.bold(`Default model for ${agentName}`)) +
-          theme.fg("muted", `  (agent profile: ${profileModel ?? "not set"})`),
+        theme.fg("muted", `Default model for ${agentName}`) +
+          theme.fg("dim", `  · profile: ${profileModel ?? "not set"}`) +
+          theme.fg("dim", `  · current: ${activeModelId ?? "profile default"}`),
+        0,
+        0,
       ),
     );
+    container.addChild(new Spacer(1));
     container.addChild(searchInput);
+    container.addChild(new Spacer(1));
     container.addChild(listContainer);
+    container.addChild(new Spacer(1));
     container.addChild(
       new Text(theme.fg("dim", "  type to filter · ↑↓ select · enter · esc cancel"), 0, 0),
     );
+    container.addChild(new DynamicBorder((s: string) => theme.fg("accent", s)));
 
     repaint();
 
@@ -1434,7 +1456,6 @@ async function pickModel(
           selectedIndex = Math.min(filtered.length - 1, selectedIndex + maxVisible);
           repaint();
         } else {
-          // Everything else edits the search box, then re-filters.
           searchInput.handleInput(data);
           const next = searchInput.getValue();
           if (next !== filter) {
@@ -3112,82 +3133,97 @@ export default function subagentsExtension(pi: ExtensionAPI) {
       }
 
       const requestedAgent = args.trim();
-      let agentName = requestedAgent;
-      if (requestedAgent) {
-        if (!agents.some((agent) => agent.name === requestedAgent)) {
-          ctx.ui.notify(
-            `Unknown subagent "${requestedAgent}". Available agents: ${agents.map((agent) => agent.name).join(", ")}.`,
-            "error",
+      if (requestedAgent && !agents.some((agent) => agent.name === requestedAgent)) {
+        ctx.ui.notify(
+          `Unknown subagent "${requestedAgent}". Available agents: ${agents.map((agent) => agent.name).join(", ")}.`,
+          "error",
+        );
+        return;
+      }
+
+      // Loop so cancelling the model picker returns to the agent list instead of
+      // exiting the command, matching the `/subagents` manager (outer cancel =
+      // exit, inner cancel = back one level). With an explicit agent argument
+      // there is no list to return to, so the first cancel exits.
+      for (;;) {
+        let agentName = requestedAgent;
+        if (!agentName) {
+          const selected = await ctx.ui.select(
+            "Choose a subagent to configure",
+            agents.map((agent) => agent.name),
           );
+          if (!selected) return;
+          agentName = selected;
+        }
+
+        let overrides: Record<string, string>;
+        try {
+          overrides = readSubagentModelOverrides();
+        } catch (error) {
+          ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
           return;
         }
-      } else {
-        const selected = await ctx.ui.select(
-          "Choose a subagent to configure",
-          agents.map((agent) => agent.name),
+
+        const availableModels = ctx.modelRegistry
+          .getAvailable()
+          .filter((model) => model.type == null || model.type === "chat")
+          .sort((a, b) => `${a.provider}/${a.id}`.localeCompare(`${b.provider}/${b.id}`));
+        if (availableModels.length === 0) {
+          ctx.ui.notify("No available chat models found. Configure a provider/model in pi first.", "warning");
+          return;
+        }
+
+        const profileModel = loadAgentDefaults(agentName)?.model;
+        const items: SelectItem[] = [
+          {
+            value: "__profile_default__",
+            label: "Use agent profile default",
+            description: `Agent profile model: ${profileModel ?? "not set"}`,
+          },
+          ...availableModels.map((model) => {
+            const modelId = `${model.provider}/${model.id}`;
+            return {
+              value: modelId,
+              label: `${modelId} — ${model.name}${overrides[agentName] === modelId ? " (current)" : ""}`,
+              description: `provider: ${model.provider}`,
+            };
+          }),
+        ];
+
+        const activeModelId = overrides[agentName] ?? profileModel;
+        const selected = await pickModel(ctx, agentName, profileModel, items, activeModelId);
+        if (!selected) {
+          // Cancelled the model picker. With an explicit agent argument there is
+          // no list to go back to, so exit; otherwise redraw the agent list.
+          if (requestedAgent) return;
+          continue;
+        }
+
+        if (selected === "__profile_default__") {
+          delete overrides[agentName];
+        } else {
+          overrides[agentName] = selected;
+        }
+
+        try {
+          writeSubagentModelOverrides(overrides);
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          ctx.ui.notify(`Could not save subagent model setting: ${detail}`, "error");
+          return;
+        }
+
+        const model = overrides[agentName];
+        ctx.ui.notify(
+          model
+            ? `Default model for ${agentName} set to ${model}.`
+            : `Default model for ${agentName} reset to the agent profile setting${profileModel ? ` (${profileModel})` : " (none)"}.`,
+          "info",
         );
-        if (!selected) return;
-        agentName = selected;
+
+        // A named agent has nothing left to configure.
+        if (requestedAgent) return;
       }
-
-      let overrides: Record<string, string>;
-      try {
-        overrides = readSubagentModelOverrides();
-      } catch (error) {
-        ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
-        return;
-      }
-
-      const availableModels = ctx.modelRegistry
-        .getAvailable()
-        .filter((model) => model.type == null || model.type === "chat")
-        .sort((a, b) => `${a.provider}/${a.id}`.localeCompare(`${b.provider}/${b.id}`));
-      if (availableModels.length === 0) {
-        ctx.ui.notify("No available chat models found. Configure a provider/model in pi first.", "warning");
-        return;
-      }
-
-      const profileModel = loadAgentDefaults(agentName)?.model;
-      const items: SelectItem[] = [
-        {
-          value: "__profile_default__",
-          label: "Use agent profile default",
-          description: `Agent profile model: ${profileModel ?? "not set"}`,
-        },
-        ...availableModels.map((model) => {
-          const modelId = `${model.provider}/${model.id}`;
-          return {
-            value: modelId,
-            label: `${modelId} — ${model.name}${overrides[agentName] === modelId ? " (current)" : ""}`,
-            description: `provider: ${model.provider}`,
-          };
-        }),
-      ];
-
-      const selected = await pickModel(ctx, agentName, profileModel, items);
-      if (!selected) return;
-
-      if (selected === "__profile_default__") {
-        delete overrides[agentName];
-      } else {
-        overrides[agentName] = selected;
-      }
-
-      try {
-        writeSubagentModelOverrides(overrides);
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : String(error);
-        ctx.ui.notify(`Could not save subagent model setting: ${detail}`, "error");
-        return;
-      }
-
-      const model = overrides[agentName];
-      ctx.ui.notify(
-        model
-          ? `Default model for ${agentName} set to ${model}.`
-          : `Default model for ${agentName} reset to the agent profile setting${profileModel ? ` (${profileModel})` : " (none)"}.`,
-        "info",
-      );
     },
   });
 
