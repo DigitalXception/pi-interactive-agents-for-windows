@@ -119,11 +119,14 @@ kept, so a stopped agent can still be resumed later with `subagent_message`.
 
 **Hung agents resolve on their own when their surface disappears.** If a tmux pane is killed
 externally, or a background-process handle is released without an exit code, the watcher now
-notices and reports a failure instead of polling forever. For genuinely stuck-but-alive agents you
-can opt into an inactivity watchdog:
+notices and reports a failure instead of polling forever. Genuinely stuck agents are automatically
+stopped after 10 minutes of inactivity by default. The watchdog measures from the last activity (or
+first snapshot problem) and only acts once the status classifier marks the worker `stalled`; it may
+therefore stop sooner than 10 minutes after the UI first shows `stalled`. Override or disable it
+with `PI_SUBAGENT_STALL_TIMEOUT_MS` (milliseconds; `0` disables it):
 
 ```bash
-export PI_SUBAGENT_STALL_TIMEOUT_MS=600000   # auto-stop after 10m continuously stalled (default: off)
+export PI_SUBAGENT_STALL_TIMEOUT_MS=600000   # 10m (the default)
 ```
 
 ### Agent-to-agent communication

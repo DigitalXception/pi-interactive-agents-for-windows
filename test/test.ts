@@ -3042,15 +3042,17 @@ describe("subagent control (status / stop)", () => {
     assert.match(line, /^Worker \(worker\) — 20s — active · bash/);
   });
 
-  it("getStallTimeoutMs honors PI_SUBAGENT_STALL_TIMEOUT_MS (disabled by default)", () => {
+  it("getStallTimeoutMs defaults to 10 minutes and honors PI_SUBAGENT_STALL_TIMEOUT_MS", () => {
     const prev = process.env.PI_SUBAGENT_STALL_TIMEOUT_MS;
     try {
       delete process.env.PI_SUBAGENT_STALL_TIMEOUT_MS;
-      assert.equal(testApi.getStallTimeoutMs(), 0);
+      assert.equal(testApi.getStallTimeoutMs(), 600_000);
       process.env.PI_SUBAGENT_STALL_TIMEOUT_MS = "120000";
       assert.equal(testApi.getStallTimeoutMs(), 120000);
       process.env.PI_SUBAGENT_STALL_TIMEOUT_MS = "0";
       assert.equal(testApi.getStallTimeoutMs(), 0);
+      process.env.PI_SUBAGENT_STALL_TIMEOUT_MS = "";
+      assert.equal(testApi.getStallTimeoutMs(), 600_000);
       process.env.PI_SUBAGENT_STALL_TIMEOUT_MS = "nonsense";
       assert.equal(testApi.getStallTimeoutMs(), 0);
     } finally {

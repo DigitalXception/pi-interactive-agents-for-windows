@@ -1211,13 +1211,15 @@ function handleSubagentSteer(
 }
 
 /**
- * How long a subagent may stay continuously `stalled` before the parent's
- * watchdog stops it. Off by default; set `PI_SUBAGENT_STALL_TIMEOUT_MS` to a
- * positive number of milliseconds to enable auto-stop. `0`/unset disables it.
+ * How long a subagent may remain stalled before the parent's watchdog stops it.
+ * Defaults to 10 minutes; set `PI_SUBAGENT_STALL_TIMEOUT_MS` to a positive
+ * number of milliseconds to override it, or `0` to disable auto-stop.
  */
+const DEFAULT_STALL_TIMEOUT_MS = 600_000;
 function getStallTimeoutMs(): number {
   const raw = process.env.PI_SUBAGENT_STALL_TIMEOUT_MS?.trim();
-  if (!raw || !/^\d+$/.test(raw)) return 0;
+  if (raw == null || raw === "") return DEFAULT_STALL_TIMEOUT_MS;
+  if (!/^\d+$/.test(raw)) return 0;
   const n = Number(raw);
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 }
@@ -1576,9 +1578,8 @@ function startStatusRefresh(pi: ExtensionAPI) {
         transitionLines.push(formatTransitionLine(running.name, snapshot, transition));
       }
 
-      // Optional inactivity watchdog: stop a subagent that has been stalled
-      // (no valid activity snapshot) for longer than the configured budget.
-      // Disabled unless PI_SUBAGENT_STALL_TIMEOUT_MS is set to a positive value.
+      // Inactivity watchdog: stop a subagent once its stalled duration reaches
+      // the configured budget (10 minutes by default; set the env var to 0 to disable).
       if (stallTimeoutMs > 0 && stallDurationMs(running.statusState, now) >= stallTimeoutMs) {
         stalled.push(running);
       }
